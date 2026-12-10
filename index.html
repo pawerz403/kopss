@@ -133,6 +133,7 @@ small{color:#93879e}
 const URL='https://otueobcxvzrycsbrcufa.supabase.co';
 const KEY='sb_publishable_6w3i1sLMwcthcjljv6_EsA_LMwzNBAm';
 const db=supabase.createClient(URL,KEY);
+     alert('JavaScript работает! Supabase подключён: '+typeof supabase);
 
 const $=id=>document.getElementById(id);
 const money=n=>Number(n||0).toLocaleString('ru-RU')+' ₽';
