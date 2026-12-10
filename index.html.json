@@ -1,0 +1,395 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>коп$$ ♡</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f5fc;color:#342b43;font-family:Arial,sans-serif}
+.wrap{max-width:850px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:32px;font-weight:900;color:#9874d2}
+.logo span{color:#69a77a}
+.card{background:white;border-radius:20px;padding:20px;margin:14px 0;box-shadow:0 5px 25px #55407110}
+input{width:100%;padding:14px;border:1px solid #e8def3;border-radius:12px;margin:6px 0}
+button{border:0;border-radius:12px;padding:13px 17px;background:#9874d2;color:white;font-weight:bold;cursor:pointer}
+.soft{background:#eae2f7;color:#7555a8}
+.hidden{display:none!important}
+.balance{background:linear-gradient(130deg,#9874d2,#bba3e8);color:white;border-radius:23px;padding:24px}
+.balance h1{font-size:40px}
+nav{display:flex;gap:6px;overflow:auto;margin:15px 0}
+nav button{white-space:nowrap;background:#eee7f8;color:#7655a4}
+nav button.active{background:#9874d2;color:white}
+.page{display:none}.page.active{display:block}
+.progress{height:10px;background:#eee;border-radius:20px;overflow:hidden}
+.progress div{height:100%;background:#91d0a1}
+.item{border:1px solid #eee6f5;padding:14px;border-radius:15px;margin:10px 0}
+.item img{width:100%;max-height:180px;object-fit:cover;border-radius:12px}
+.msg{background:#eee7f8;padding:12px;border-radius:14px;margin:8px 0}
+.mine{background:#e1f3e5;margin-left:20%}
+small{color:#93879e}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="logo">коп<span>$$</span> ♡</div>
+<button id="logout" class="hidden">Выйти</button>
+</header>
+
+<section id="auth" class="card">
+<h2>Привет! 🐷</h2>
+<p>Создаём нашу общую копилку.</p>
+<input id="nick" placeholder="Твой ник">
+<input id="password" type="password" placeholder="Пароль от 8 символов">
+<button id="register">Регистрация</button>
+<button id="login" class="soft">Войти</button>
+<p id="authStatus"></p>
+</section>
+
+<section id="room" class="card hidden">
+<h2>Наша копилка 💜</h2>
+<button id="create">Создать копилку</button>
+<input id="invite" placeholder="Код приглашения">
+<button id="join" class="soft">Вступить по коду</button>
+<p id="roomStatus"></p>
+<div id="inviteResult"></div>
+</section>
+
+<main id="app" class="hidden">
+<h3>Привет, <span id="username"></span> 💚</h3>
+<nav>
+<button class="active" data-page="home">Главная</button>
+<button data-page="goals">Цели</button>
+<button data-page="wishes">Вишлист</button>
+<button data-page="chat">Чат</button>
+<button data-page="history">История</button>
+</nav>
+
+<section id="home" class="page active">
+<div class="balance">
+<div>НАША КОПИЛКА 🐷</div>
+<h1 id="total">0 ₽</h1>
+<p id="goalLabel">Наши общие накопления</p>
+<div class="progress"><div id="bar" style="width:0%"></div></div>
+<p id="percent">0%</p>
+</div>
+<div class="card">
+<h3>Пополнить копилку 💚</h3>
+<input id="amount" type="number" placeholder="Сумма ₽">
+<input id="note" placeholder="Комментарий">
+<button id="deposit">Добавить деньги</button>
+</div>
+<div class="card">
+<h3>Наши цели 🎯</h3>
+<div id="homeGoals"></div>
+</div>
+</section>
+
+<section id="goals" class="page">
+<div class="card">
+<h2>Новая цель 🎯</h2>
+<input id="goalTitle" placeholder="Название цели">
+<input id="goalAmount" type="number" placeholder="Сколько нужно ₽">
+<input id="goalPhoto" type="file" accept="image/*">
+<button id="addGoal">Создать цель</button>
+</div>
+<div id="goalList"></div>
+</section>
+
+<section id="wishes" class="page">
+<div class="card">
+<h2>Вишлист 🎁</h2>
+<input id="wishTitle" placeholder="Что хочется?">
+<input id="wishPrice" type="number" placeholder="Цена ₽">
+<input id="wishPhoto" type="file" accept="image/*">
+<button id="addWish">Добавить желание</button>
+</div>
+<div id="wishList"></div>
+</section>
+
+<section id="chat" class="page">
+<div class="card">
+<h2>Наш чат 💌</h2>
+<div id="messages"></div>
+<input id="message" placeholder="Написать сообщение">
+<button id="send">Отправить</button>
+</div>
+</section>
+
+<section id="history" class="page">
+<div class="card">
+<h2>История пополнений</h2>
+<div id="historyList"></div>
+</div>
+</section>
+</main>
+</div>
+</body>
+</html>
+
+<script>
+const URL='https://otueobcxvzrycsbrcufa.supabase.co';
+const KEY='sb_publishable_6w3i1sLMwcthcjljv6_EsA_LMwzNBAm';
+const db=supabase.createClient(URL,KEY);
+
+const $=id=>document.getElementById(id);
+const money=n=>Number(n||0).toLocaleString('ru-RU')+' ₽';
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let user=null,roomId=null,channel=null;
+let transactions=[],goals=[],wishes=[],messages=[];
+
+function email(n){return n.toLowerCase()+'@kopss.app'}
+
+async function register(){
+     try{
+          const n=$('nick').value.trim(),p=$('password').value;
+            if(!/^[a-zA-Z0-9_]{3,20}$/.test(n))throw Error('Ник: 3–20 латинских букв, цифр или _.');
+              if(p.length<8)throw Error('Пароль минимум 8 символов.');
+                const {data,error}=await db.auth.signUp({
+                       email:email(n),password:p,
+                          options:{data:{nickname:n}}
+                });
+                  if(error)throw error;
+                    if(!data.session){
+                           $('authStatus').textContent='Аккаунт создан. Проверь подтверждение Email в Supabase.';
+                              return;
+                    }
+                      await start();
+     }catch(e){$('authStatus').textContent=e.message}
+}
+
+async function login(){
+     try{
+          const n=$('nick').value.trim(),p=$('password').value;
+            const {error}=await db.auth.signInWithPassword({email:email(n),password:p});
+              if(error)throw error;
+                await start();
+     }catch(e){$('authStatus').textContent=e.message}
+}
+
+async function start(){
+     const {data:{user:u},error}=await db.auth.getUser();
+      if(error||!u)throw error||Error('Не удалось войти');
+       user=u;
+        $('auth').classList.add('hidden');
+         $('logout').classList.remove('hidden');
+          $('username').textContent=u.user_metadata.nickname||'Участник';
+
+           const {data:m,error:e}=await db.from('room_members')
+            .select('room_id').eq('user_id',u.id).maybeSingle();
+             if(e)throw e;
+
+              if(!m){
+                  $('room').classList.remove('hidden');
+                    $('app').classList.add('hidden');
+                      return;
+              }
+
+               roomId=m.room_id;
+                $('room').classList.add('hidden');
+                 $('app').classList.remove('hidden');
+                  await refresh();
+                   subscribe();
+}
+
+async function createRoom(){
+     try{
+          const {data,error}=await db.rpc('create_room');
+            if(error)throw error;
+              $('inviteResult').innerHTML='Код приглашения: <h2>'+safe(data)+'</h2>Отправь его второму участнику.';
+                await start();
+     }catch(e){$('roomStatus').textContent=e.message}
+}
+
+async function joinRoom(){
+     try{
+          const {error}=await db.rpc('join_room',{p_code:$('invite').value.trim()});
+            if(error)throw error;
+              await start();
+     }catch(e){$('roomStatus').textContent=e.message}
+}
+
+async function refresh(){
+     if(!roomId)return;
+
+      const names=['transactions','goals','wishes','messages'];
+       const results=await Promise.all(names.map(t=>
+         db.from(t).select('*').eq('room_id',roomId).order('created_at')
+       ));
+
+        for(const r of results)if(r.error)throw r.error;
+
+         transactions=results[0].data||[];
+          goals=results[1].data||[];
+           wishes=results[2].data||[];
+            messages=results[3].data||[];
+
+             render();
+}
+
+function subscribe(){
+     if(channel)db.removeChannel(channel);
+      channel=db.channel('kopss-'+roomId);
+
+       ['transactions','goals','wishes','messages','room_members'].forEach(table=>{
+          channel.on('postgres_changes',{
+               event:'*',schema:'public',table,
+                  filter:'room_id=eq.'+roomId
+       },()=>refresh().catch(console.error));
+       });
+
+        channel.subscribe();
+}
+
+function render(){
+     const total=transactions.reduce((s,t)=>s+Number(t.amount),0);
+      $('total').textContent=money(total);
+
+       const goal=goals[0];
+        const percent=goal?Math.min(100,total/Number(goal.target)*100):0;
+         $('goalLabel').textContent=goal?goal.title:'Наши общие накопления';
+          $('percent').textContent=Math.round(percent)+'%';
+           $('bar').style.width=percent+'%';
+
+            $('homeGoals').innerHTML=goals.map(g=>
+              '<div class="item"><b>'+safe(g.title)+'</b><p>'+money(g.target)+'</p></div>'
+            ).join('')||'Пока нет целей';
+
+             $('goalList').innerHTML=goals.map(g=>
+               '<div class="item">'+
+                 (g.photo_url?'<img src="'+safe(g.photo_url)+'">':'')+
+                   '<h3>'+safe(g.title)+'</h3><b>'+money(g.target)+'</b></div>'
+             ).join('');
+
+              $('wishList').innerHTML=wishes.map(w=>
+                '<div class="item">'+
+                  (w.photo_url?'<img src="'+safe(w.photo_url)+'">':'')+
+                    '<h3>'+safe(w.title)+'</h3><b>'+money(w.price)+'</b></div>'
+              ).join('');
+
+               $('messages').innerHTML=messages.map(m=>
+                 '<div class="msg '+(m.user_id===user.id?'mine':'')+'">'+
+                   safe(m.content)+'<br><small>'+
+                     new Date(m.created_at).toLocaleString('ru-RU')+
+                       '</small></div>'
+               ).join('');
+
+                $('historyList').innerHTML=[...transactions].reverse().map(t=>
+                  '<div class="item"><b>+'+money(t.amount)+'</b><br>'+
+                    safe(t.note||'Пополнение')+'</div>'
+                ).join('');
+}
+
+async function photo(input){
+     const f=input.files[0];
+      if(!f)return null;
+       if(!f.type.startsWith('image/'))throw Error('Выбери изображение');
+        if(f.size>400000)throw Error('Фото должно быть меньше 400 КБ');
+         return new Promise((resolve,reject)=>{
+              const r=new FileReader();
+                r.onload=()=>resolve(r.result);
+                  r.onerror=reject;
+                    r.readAsDataURL(f);
+         });
+}
+
+async function deposit(){
+     try{
+          const amount=Number($('amount').value);
+            if(!Number.isFinite(amount)||amount<=0)throw Error('Укажи правильную сумму');
+              const {error}=await db.from('transactions').insert({
+                   room_id:roomId,user_id:user.id,
+                      amount,note:$('note').value.trim()
+              });
+                if(error)throw error;
+                  $('amount').value='';
+                    $('note').value='';
+                      await refresh();
+     }catch(e){alert(e.message)}
+}
+
+async function addGoal(){
+     try{
+          const title=$('goalTitle').value.trim();
+            const target=Number($('goalAmount').value);
+              if(!title||!Number.isFinite(target)||target<=0)throw Error('Заполни название и сумму');
+                const photo_url=await photo($('goalPhoto'));
+                  const {error}=await db.from('goals').insert({
+                       room_id:roomId,title,target,photo_url
+                  });
+                    if(error)throw error;
+                      $('goalTitle').value='';
+                        $('goalAmount').value='';
+                          $('goalPhoto').value='';
+                            await refresh();
+     }catch(e){alert(e.message)}
+}
+
+async function addWish(){
+     try{
+          const title=$('wishTitle').value.trim();
+            const price=Number($('wishPrice').value||0);
+              if(!title||!Number.isFinite(price)||price<0)throw Error('Проверь название и цену');
+                const photo_url=await photo($('wishPhoto'));
+                  const {error}=await db.from('wishes').insert({
+                       room_id:roomId,title,price,photo_url
+                  });
+                    if(error)throw error;
+                      $('wishTitle').value='';
+                        $('wishPrice').value='';
+                          $('wishPhoto').value='';
+                            await refresh();
+     }catch(e){alert(e.message)}
+}
+
+async function send(){
+     try{
+          const content=$('message').value.trim();
+            if(!content)return;
+              const {error}=await db.from('messages').insert({
+                   room_id:roomId,user_id:user.id,content
+              });
+                if(error)throw error;
+                  $('message').value='';
+                    await refresh();
+     }catch(e){alert(e.message)}
+}
+
+$('register').onclick=register;
+$('login').onclick=login;
+$('create').onclick=createRoom;
+$('join').onclick=joinRoom;
+$('deposit').onclick=deposit;
+$('addGoal').onclick=addGoal;
+$('addWish').onclick=addWish;
+$('send').onclick=send;
+
+$('logout').onclick=async()=>{
+     if(channel)await db.removeChannel(channel);
+      await db.auth.signOut();
+       location.reload();
+};
+
+document.querySelectorAll('[data-page]').forEach(b=>{
+     b.onclick=()=>{
+          document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+            document.querySelectorAll('[data-page]').forEach(x=>x.classList.remove('active'));
+              $(b.dataset.page).classList.add('active');
+                b.classList.add('active');
+     };
+});
+
+db.auth.getSession().then(({data})=>{
+     if(data.session)start().catch(e=>console.error(e));
+});
+</script>
+</body>
+</html>
+
+                })
+     }
+}
